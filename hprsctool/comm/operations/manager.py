@@ -34,12 +34,24 @@ def restart(rsc: Rsc):
     )
 
 
+def _reset_to_defaults_property(manager: dict) -> str:
+    """Return the property exposed by the RSC's Manager.ResetToDefaults action."""
+    actions = manager.get("Actions") if isinstance(manager, dict) else None
+    action = actions.get("#Manager.ResetToDefaults") if isinstance(actions, dict) else None
+    if isinstance(action, dict):
+        for prop in ("ResetType", "ResetToDefaultsType"):
+            if f"{prop}@Redfish.AllowableValues" in action:
+                return prop
+    raise RedfishError("Factory reset not supported: no ResetToDefaults property exposed")
+
+
 def factory_reset(rsc: Rsc):
     """Factory-reset the RSC"""
     manager_uri = get_first_uri(rsc, "/redfish/v1/Managers")
+    manager = rsc.perform_redfish_get(manager_uri).dict
     rsc.perform_redfish_post(
         f"{manager_uri}/Actions/Manager.ResetToDefaults",
-        {"ResetToDefaultsType": "ResetAll"},
+        {_reset_to_defaults_property(manager): "ResetAll"},
     )
 
 
