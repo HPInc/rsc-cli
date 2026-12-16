@@ -1,7 +1,8 @@
 """Test cases for redfish_config.py module."""
 from unittest.mock import MagicMock, patch
 import pytest
-from hprsctool.comm.remote_system_controller import Rsc, RedfishConfig, check_response_for_error
+from hprsctool.comm.remote_system_controller import Rsc, RedfishConfig, RedfishError, check_response_for_error
+from redfish.messages import RedfishPasswordChangeRequiredError
 
 @pytest.fixture(name="redfish_config")
 def redfish_config_fixture():
@@ -57,6 +58,17 @@ def test_rsc_initialization(redfish_config):
 def test_rsc_login(rsc):
     rsc.login()
     rsc.client.login.assert_called_once_with(auth="session")
+
+def test_rsc_login_password_change_required_with_session(rsc):
+    rsc.client.login.side_effect = RedfishPasswordChangeRequiredError("Password Change Required\n", "admin")
+    rsc.client.get_session_key.return_value = "token"
+    rsc.login()
+
+def test_rsc_login_password_change_required_without_session(rsc):
+    rsc.client.login.side_effect = RedfishPasswordChangeRequiredError("Password Change Required\n", "admin")
+    rsc.client.get_session_key.return_value = None
+    with pytest.raises(RedfishError, match="Login failed"):
+        rsc.login()
 
 def test_rsc_logout(rsc):
     rsc.logout()

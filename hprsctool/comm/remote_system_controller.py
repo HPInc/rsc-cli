@@ -107,6 +107,12 @@ class Rsc:
         """Login to the RSC"""
         try:
             self.client.login(auth="session")
+        except redfish_rest_v1.RedfishPasswordChangeRequiredError as e:
+            # Raised for a successful session creation whose body carries a
+            # PasswordChangeRequired message. The session key is already set,
+            # so the session remains usable.
+            if not self.client.get_session_key():
+                raise RedfishError(f"Login failed: {str(e).strip()}") from e
         except redfish_rest_v1.SessionCreationError as e:
             exp_msg = ""
             # SessionCreationError does not have a message attribute.

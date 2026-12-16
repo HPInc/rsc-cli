@@ -10,7 +10,7 @@ from .commands import account
 from .commands import role
 from .comm import remote_system_controller
 
-VERSION = "0.11.0"
+VERSION = "1.2.1"
 
 
 def main():

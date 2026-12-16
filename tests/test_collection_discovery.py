@@ -127,8 +127,6 @@ def test_manager_reads_use_discovered_uri(mock_rsc, operation, suffix):
     [
         (manager.restart, (), "post", "/Actions/Manager.Reset",
          {"ResetType": "ForceRestart"}),
-        (manager.factory_reset, (), "post", "/Actions/Manager.ResetToDefaults",
-         {"ResetToDefaultsType": "ResetAll"}),
         (manager.update_manager, ({"DateTime": "2026-10-12T12:00:00Z"},), "patch", "",
          {"DateTime": "2026-10-12T12:00:00Z"}),
         (network.set_manager_network_protocol, ({"NTP": {"ProtocolEnabled": True}},),
@@ -146,6 +144,47 @@ def test_manager_writes_use_discovered_uri(mock_rsc, operation, args, method, su
         call.perform_redfish_get("/redfish/v1/Managers"),
         request(uri) if body is None else request(uri, body),
     ]
+
+
+@pytest.mark.parametrize(
+    "action,expected_property",
+    [
+        ({"ResetType@Redfish.AllowableValues": ["ResetAll"]}, "ResetType"),
+        ({"ResetToDefaultsType@Redfish.AllowableValues": ["ResetAll"]}, "ResetToDefaultsType"),
+    ],
+)
+def test_factory_reset_uses_exposed_allowable_values(mock_rsc, action, expected_property):
+    manager_resource = MagicMock()
+    manager_resource.dict = {"Actions": {"#Manager.ResetToDefaults": action}}
+    mock_rsc.perform_redfish_get.side_effect = [
+        mock_rsc.perform_redfish_get.return_value,
+        manager_resource,
+    ]
+
+    manager.factory_reset(mock_rsc)
+
+    assert mock_rsc.mock_calls == [
+        call.perform_redfish_get("/redfish/v1/Managers"),
+        call.perform_redfish_get("/redfish/v1/Managers/controller-uuid"),
+        call.perform_redfish_post(
+            "/redfish/v1/Managers/controller-uuid/Actions/Manager.ResetToDefaults",
+            {expected_property: "ResetAll"},
+        ),
+    ]
+
+
+def test_factory_reset_raises_when_no_reset_property_exposed(mock_rsc):
+    manager_resource = MagicMock()
+    manager_resource.dict = {"Actions": {"#Manager.ResetToDefaults": {"target": "/x"}}}
+    mock_rsc.perform_redfish_get.side_effect = [
+        mock_rsc.perform_redfish_get.return_value,
+        manager_resource,
+    ]
+
+    with pytest.raises(RedfishError, match="Factory reset not supported"):
+        manager.factory_reset(mock_rsc)
+
+    mock_rsc.perform_redfish_post.assert_not_called()
 
 
 def test_replace_certificate_uses_discovered_uri(mock_rsc, tmp_path):
