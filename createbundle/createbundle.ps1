@@ -20,7 +20,7 @@ if (Test-Path -Path '.\dist\hprsctool*.whl') {
 
     $installScript = "python -m pip install --no-index --find-links .\wheels\ --no-cache-dir .\wheels\$wheelName"
     $installScriptPath = ".\dist\install.bat"
-    $installScript | Out-File -FilePath $installScriptPath
+    $installScript | Out-File -FilePath $installScriptPath -Encoding ascii
 
     Compress-Archive -Path $installScriptPath,dist\wheels -DestinationPath $bundle -Force
     Write-Host "Bundle created at $bundle"
